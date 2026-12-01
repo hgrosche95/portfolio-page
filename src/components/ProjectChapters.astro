@@ -1,0 +1,377 @@
+---
+/**
+ * Selected projects as chapters: on wide screens each one holds still for a
+ * stretch of scrolling while its screenshot settles, the text comes in line
+ * by line and the schematic strip is drawn along. Only projects with a real
+ * picture of the app (preview still or demo poster) get a chapter.
+ *
+ * Fail-safe like the scroll reveal: every chapter renders finished (--q: 1).
+ * The script only takes over the progress when the screen is wide enough and
+ * motion is allowed; otherwise the chapters are plain stacked blocks.
+ */
+import type { CollectionEntry } from 'astro:content';
+import evalStats from '../data/eval-stats.json';
+import { kindLabels } from '../lib/project-kinds';
+import { versioned } from '../lib/versioned';
+
+interface Props {
+	projects: CollectionEntry<'projects'>[];
+}
+
+type Metrics = NonNullable<CollectionEntry<'projects'>['data']['metrics']>;
+const liveMetrics = evalStats as Record<string, Metrics | undefined>;
+
+/** The strip is a summary, not the full schematic (that lives on the project page). */
+const MAX_NODES = 5;
+
+const chapters = Astro.props.projects
+	.filter((entry) => entry.data.preview || entry.data.demo)
+	.map((entry) => {
+		const { data } = entry;
+		const still = data.preview ?? versioned(data.demo!.poster);
+		// A preview still is a desktop screenshot; only a recording knows its format.
+		const mobile = !data.preview && data.demo?.format === 'mobile';
+		const nodes = [...(data.architecture?.nodes ?? [])]
+			.sort((a, b) => (a.lane ?? 0) - (b.lane ?? 0) || (a.row ?? 0) - (b.row ?? 0))
+			.slice(0, MAX_NODES)
+			.map((node) => node.label);
+		const metrics = (liveMetrics[entry.id] ?? data.metrics)?.items.slice(0, 3) ?? [];
+		return { entry, still, mobile, nodes, metrics };
+	});
+const total = String(chapters.length).padStart(2, '0');
+---
+
+<div class="chapters" data-chapters>
+	{
+		chapters.map(({ entry, still, mobile, nodes, metrics }, i) => (
+			<article class="chapter" data-chapter aria-labelledby={`chapter-${entry.id}`}>
+				<div class="stage">
+					<div class="text">
+						<p class="line no" style="--i: 0">
+							{String(i + 1).padStart(2, '0')} / {total} · {kindLabels[entry.data.kind]}
+						</p>
+						<h3 id={`chapter-${entry.id}`} class="line title" style="--i: 1">
+							<a href={`/projects/${entry.id}`}>{entry.data.title}</a>
+						</h3>
+						<p class="line summary" style="--i: 2">
+							{entry.data.summary}
+						</p>
+						{metrics.length > 0 && (
+							<dl class="line figures" style="--i: 3">
+								{metrics.map((m) => (
+									<div>
+										<dt>{m.label}</dt>
+										<dd>{m.value}</dd>
+									</div>
+								))}
+							</dl>
+						)}
+						<p class="line stack" style="--i: 4">
+							{entry.data.techStack.join(' · ')}
+						</p>
+						<p class="line more" style="--i: 5">
+							<a href={`/projects/${entry.id}`}>
+								Zum Projekt<span aria-hidden="true"> →</span>
+							</a>
+						</p>
+					</div>
+					<div class="visual">
+						<div class="shot" data-format={mobile ? 'mobile' : 'desktop'}>
+							<img src={still} alt="" loading="lazy" decoding="async" />
+						</div>
+						{nodes.length > 1 && (
+							<ol class="strip" style={`--n1: ${nodes.length - 1}`} aria-label="Aufbau in Kurzform">
+								{nodes.map((label, j) => (
+									<li style={`--i: ${j}`}>
+										<span class="pad" aria-hidden="true" />
+										<span class="label">{label}</span>
+									</li>
+								))}
+							</ol>
+						)}
+					</div>
+				</div>
+			</article>
+		))
+	}
+</div>
+
+<script>
+	// Progress per chapter (0 → 1 while its stage is pinned), written to --q.
+	// Only on wide screens with motion allowed; otherwise --q stays at 1 from the CSS.
+	const root = document.querySelector<HTMLElement>('[data-chapters]');
+	const wide = window.matchMedia('(min-width: 961px)');
+	const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+	if (root) {
+		const chapters = Array.from(root.querySelectorAll<HTMLElement>('[data-chapter]'));
+		let queued = false;
+
+		const update = () => {
+			queued = false;
+			for (const chapter of chapters) {
+				const box = chapter.getBoundingClientRect();
+				const stage = chapter.firstElementChild as HTMLElement;
+				const travel = box.height - stage.offsetHeight;
+				// Starts a little before pinning, so the picture is already moving as it arrives.
+				const q = (window.innerHeight * 0.35 - box.top) / (travel + window.innerHeight * 0.35);
+				chapter.style.setProperty('--q', Math.min(1, Math.max(0, q)).toFixed(3));
+			}
+		};
+		const schedule = () => {
+			if (!queued) requestAnimationFrame(update);
+			queued = true;
+		};
+		const setMode = () => {
+			const live = wide.matches && !still.matches;
+			root.classList.toggle('is-live', live);
+			window.removeEventListener('scroll', schedule);
+			if (live) {
+				window.addEventListener('scroll', schedule, { passive: true });
+				update();
+			} else {
+				chapters.forEach((c) => c.style.removeProperty('--q'));
+			}
+		};
+		wide.addEventListener('change', setMode);
+		still.addEventListener('change', setMode);
+		window.addEventListener('resize', schedule, { passive: true });
+		setMode();
+	}
+</script>
+
+<style>
+	.chapters {
+		margin-top: 2.5rem;
+	}
+
+	.chapter {
+		--q: 1;
+		padding-block: 2.5rem;
+		border-top: 1px solid var(--line);
+	}
+
+	.stage {
+		display: grid;
+		gap: 2rem;
+	}
+
+	@media (min-width: 961px) {
+		.stage {
+			grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+			gap: clamp(2rem, 4vw, 4.5rem);
+			align-items: center;
+		}
+
+		/* Pinned: the chapter is taller than the screen, its stage sticks below the header. */
+		.is-live .chapter {
+			height: 175vh;
+			padding-block: 0;
+		}
+
+		.is-live .stage {
+			position: sticky;
+			top: 5rem;
+			min-height: calc(100vh - 6rem);
+		}
+	}
+
+	/* Each line appears in turn as --q grows; at --q: 1 everything is in place. */
+	.line {
+		--o: clamp(0, calc((var(--q) - 0.04 - var(--i) * 0.07) * 9), 1);
+		opacity: var(--o);
+		translate: 0 calc((1 - var(--o)) * 14px);
+		margin: 0;
+	}
+
+	.no {
+		font: 0.75rem var(--font-mono);
+		letter-spacing: 0.08em;
+		color: var(--accent);
+	}
+
+	.title {
+		margin-top: 0.75rem;
+		font-family: var(--font-display);
+		font-size: clamp(36px, 4.2vw, 60px);
+		font-weight: 600;
+		line-height: 1;
+		letter-spacing: -0.03em;
+	}
+
+	.title a {
+		color: var(--ink);
+		text-decoration: none;
+		transition: color 0.2s;
+	}
+
+	.title a:hover {
+		color: var(--accent);
+	}
+
+	.summary {
+		margin-top: 1.25rem;
+		max-width: 46ch;
+		font-size: var(--text-body);
+		line-height: 1.6;
+		color: var(--muted);
+	}
+
+	.figures {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 1.25rem 2rem;
+		margin-top: 1.75rem;
+	}
+
+	.figures div {
+		display: flex;
+		flex-direction: column-reverse;
+		max-width: 14ch;
+	}
+
+	.figures dd {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: clamp(30px, 3vw, 42px);
+		font-weight: 600;
+		line-height: 1;
+		color: var(--ink);
+	}
+
+	.figures dt {
+		margin-top: 0.4rem;
+		font: 0.75rem/1.4 var(--font-mono);
+		color: var(--muted);
+	}
+
+	.stack {
+		margin-top: 1.5rem;
+		font: 0.75rem/1.6 var(--font-mono);
+		color: var(--muted);
+	}
+
+	.more {
+		margin-top: 1.25rem;
+	}
+
+	.more a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
+		font: 500 0.875rem var(--font-sans);
+		color: var(--accent);
+		text-decoration: none;
+	}
+
+	.more a:hover {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	/* The screenshot settles from slightly small and dim to its place. */
+	.shot {
+		--s: clamp(0, calc(var(--q) * 3), 1);
+		overflow: hidden;
+		aspect-ratio: 16 / 10;
+		border: 1px solid var(--color-border-strong);
+		border-radius: 0.75rem;
+		background: var(--color-surface);
+		opacity: calc(0.3 + 0.7 * var(--s));
+		scale: calc(0.9 + 0.1 * var(--s));
+		transform-origin: 50% 60%;
+	}
+
+	.shot img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		object-position: top;
+	}
+
+	/* Phone recordings stand upright instead of being cropped to landscape. */
+	.shot[data-format='mobile'] {
+		aspect-ratio: 9 / 16;
+		max-height: min(62vh, 560px);
+		margin-inline: auto;
+		border-radius: 1.5rem;
+	}
+
+	.strip {
+		--w: clamp(0, calc((var(--q) - 0.2) * 2.2), 1);
+		position: relative;
+		display: flex;
+		justify-content: space-between;
+		margin: 1.5rem 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	/* Grey line underneath, copper line drawn over it as --w grows. */
+	.strip::before,
+	.strip::after {
+		content: '';
+		position: absolute;
+		top: 5px;
+		left: 5px;
+		right: 5px;
+		height: 1px;
+		background: var(--line);
+	}
+
+	.strip::after {
+		background: var(--accent);
+		transform: scaleX(var(--w));
+		transform-origin: left;
+	}
+
+	.strip li {
+		--o: clamp(0, calc((var(--w) - var(--i) / var(--n1)) * 12 + 1), 1);
+		position: relative;
+		display: flex;
+		flex: 1 1 0;
+		flex-direction: column;
+		align-items: center;
+		min-width: 0;
+		opacity: calc(0.25 + 0.75 * var(--o));
+	}
+
+	.strip li:first-of-type {
+		align-items: flex-start;
+	}
+
+	.strip li:last-of-type {
+		align-items: flex-end;
+	}
+
+	.pad {
+		width: 11px;
+		height: 11px;
+		border: 1.5px solid var(--accent);
+		border-radius: 50%;
+		background: var(--color-bg);
+	}
+
+	.label {
+		margin-top: 0.5rem;
+		max-width: 100%;
+		font: 0.6875rem/1.35 var(--font-mono);
+		color: var(--muted);
+		text-align: center;
+		overflow-wrap: anywhere;
+	}
+
+	.strip li:first-of-type .label {
+		text-align: left;
+	}
+
+	.strip li:last-of-type .label {
+		text-align: right;
+	}
+
+	@media (max-width: 640px) {
+		.strip li:not(:first-of-type):not(:last-of-type) .label {
+			display: none;
+		}
+	}
+</style>
