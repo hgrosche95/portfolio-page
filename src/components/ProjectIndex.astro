@@ -66,7 +66,7 @@ const MAX_TAGS = 4;
 			const metrics = liveMetrics[entry.id] ?? data.metrics;
 			const peek = peekFor(data);
 			return (
-				<article class="row trace-station" data-project-kind={data.kind} data-trace-stop data-reveal>
+				<article class="row trace-station" data-project-kind={data.kind} data-vt-project={entry.id} data-trace-stop data-reveal>
 					{/* The head is plain content, not part of the toggle: its links
 					    (title → project page, live button → demo) must stay real links,
 					    and interactive elements inside a <summary> would swallow the
@@ -77,7 +77,7 @@ const MAX_TAGS = 4;
 							{/* The live button sits right beside the title, so "you can try
 							    this" is the first thing seen, not a footnote in the label column. */}
 							<span class="title-row">
-								<h3 style={`view-transition-name: project-${entry.id}`}>
+								<h3 data-vt="title">
 									<a href={`/projects/${entry.id}`}>{data.title}</a>
 								</h3>
 								{/* Only something to try gets the live button; a technical
@@ -94,7 +94,7 @@ const MAX_TAGS = 4;
 							    demo recording when there is one). Decorative: the title, summary
 							    and the reel below say the same in words. */}
 							{peek && (
-								<span class="peek" data-format={peek.format} aria-hidden="true">
+								<span class="peek" data-format={peek.format} data-vt="shot" aria-hidden="true">
 									<img src={peek.still} alt="" width={peek.width} height={peek.height} loading="lazy" decoding="async" />
 									{peek.mp4 && (
 										<video
@@ -112,7 +112,7 @@ const MAX_TAGS = 4;
 									)}
 								</span>
 							)}
-							<span class="summary">{data.summary}</span>
+							<span class="summary" data-vt="summary">{data.summary}</span>
 							{/* Measured results, visible even with the row closed: the
 							    evidence behind the hero's "measurable agents". */}
 							{metrics && (

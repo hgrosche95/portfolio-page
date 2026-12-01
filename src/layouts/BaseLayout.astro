@@ -59,6 +59,67 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site ?? Astro.url).toStri
 				}, 3000);
 			})();
 		</script>
+		<script is:inline>
+			// Page transitions between the homepage and a project page (see
+			// @view-transition in global.css). A project appears twice on the
+			// homepage (chapter and index row), so the shared names (vt-title,
+			// vt-summary, vt-shot) are handed out only at navigation time, to the
+			// block that was clicked or, coming back, the one on screen. Project
+			// pages carry the names statically. Must run in <head>: pagereveal
+			// fires before the first frame.
+			(function () {
+				const match = function (url) {
+					const m = url && /\/projects\/([^/?#]+)/.exec(url);
+					return m ? m[1] : null;
+				};
+				const visible = function (el) {
+					const box = el.getBoundingClientRect();
+					return box.width > 0 && box.bottom > 0 && box.top < window.innerHeight && getComputedStyle(el).visibility !== 'hidden';
+				};
+				const clear = function () {
+					document.querySelectorAll('[data-vt]').forEach(function (el) {
+						el.style.viewTransitionName = '';
+					});
+				};
+				const name = function (block) {
+					block.querySelectorAll('[data-vt]').forEach(function (el) {
+						if (visible(el)) el.style.viewTransitionName = 'vt-' + el.dataset.vt;
+					});
+				};
+				const pick = function (slug) {
+					const blocks = document.querySelectorAll('[data-vt-project="' + slug + '"]');
+					for (let i = 0; i < blocks.length; i++) if (visible(blocks[i])) return blocks[i];
+					return null;
+				};
+
+				let clicked = null;
+				document.addEventListener('click', function (e) {
+					clicked = e.target.closest && e.target.closest('[data-vt-project]');
+				}, true);
+
+				window.addEventListener('pageswap', function (e) {
+					if (!e.viewTransition || !e.activation) return;
+					const slug = match(e.activation.entry.url);
+					if (!slug) return;
+					clear();
+					const block = clicked && clicked.dataset.vtProject === slug ? clicked : pick(slug);
+					if (block) name(block);
+				});
+
+				window.addEventListener('pagereveal', function (e) {
+					clear();
+					if (!e.viewTransition || !window.navigation || !navigation.activation || !navigation.activation.from) return;
+					const slug = match(navigation.activation.from.url);
+					if (!slug || match(location.href)) return;
+					const block = pick(slug);
+					if (!block) return;
+					// The scroll reveal would otherwise keep the arriving row hidden.
+					if (block.hasAttribute('data-reveal')) block.setAttribute('data-revealed', '');
+					name(block);
+					e.viewTransition.finished.finally(clear);
+				});
+			})();
+		</script>
 		<meta charset="utf-8" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />

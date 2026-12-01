@@ -4,6 +4,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Hero from '../components/Hero.astro';
 import SectionHeading from '../components/SectionHeading.astro';
 import ProjectIndex from '../components/ProjectIndex.astro';
+import ProjectChapters from '../components/ProjectChapters.astro';
 import DemoReel from '../components/DemoReel.astro';
 import ProjectFilter from '../components/ProjectFilter.astro';
 import Skills from '../components/Skills.astro';
@@ -34,6 +35,15 @@ const filterKinds = [...kindCounts.entries()]
 	{/* One trace from the hero down to the contact form, see TraceSection. */}
 	<TraceSection variant="start" nodeY="calc(var(--hero-top) + 2.25rem + var(--text-hero) * 0.45)">
 		<Hero />
+	</TraceSection>
+
+	<TraceSection id="ausgewaehlt">
+		<SectionHeading
+			id="ausgewaehlt-title"
+			title="Ausgewählte Arbeiten"
+			subtitle="Projekte, die man live ausprobieren kann, jeweils mit Bild der laufenden App und ihrem Aufbau in Kurzform."
+		/>
+		<ProjectChapters projects={projectEntries} />
 	</TraceSection>
 
 	<TraceSection id="projects">
