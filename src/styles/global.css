@@ -496,10 +496,10 @@ html.trace-live .ts-content .trace-station:not(.reached)::after {
  * Page transitions between the homepage and project pages: the browser's own
  * cross-document view transitions, so no client-side router and every script
  * on the site keeps running as on a normal page load. Browsers without support
- * simply navigate as before. A project title on the homepage and the heading
- * on its project page share a view-transition-name, so the title moves across
- * instead of the whole page just fading. The header has its own name so it
- * stays put during the fade.
+ * simply navigate as before. Title, summary and picture of a project move
+ * across to its project page (vt-title, vt-summary, vt-shot; handed out on
+ * the homepage by the script in BaseLayout) instead of the whole page just
+ * fading. The header has its own name so it stays put during the fade.
  */
 @view-transition {
   navigation: auto;
@@ -514,6 +514,23 @@ html.trace-live .ts-content .trace-station:not(.reached)::after {
 ::view-transition-group(*) {
   animation-duration: 0.4s;
   animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The picture travels a longer way and changes its aspect ratio: a little
+   slower, and cropped instead of squashed while it does. */
+::view-transition-group(vt-shot) {
+  animation-duration: 0.55s;
+}
+
+::view-transition-old(vt-shot),
+::view-transition-new(vt-shot) {
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The project page's recording is where the picture lands. */
+.reel.is-single .frame {
+  view-transition-name: vt-shot;
 }
 
 /* Live-demo button in the project index. A real button, not a

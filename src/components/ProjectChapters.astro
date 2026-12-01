@@ -44,16 +44,16 @@ const total = String(chapters.length).padStart(2, '0');
 <div class="chapters" data-chapters>
 	{
 		chapters.map(({ entry, still, mobile, nodes, metrics }, i) => (
-			<article class="chapter" data-chapter aria-labelledby={`chapter-${entry.id}`}>
+			<article class="chapter" data-chapter data-vt-project={entry.id} aria-labelledby={`chapter-${entry.id}`}>
 				<div class="stage">
 					<div class="text">
 						<p class="line no" style="--i: 0">
 							{String(i + 1).padStart(2, '0')} / {total} · {kindLabels[entry.data.kind]}
 						</p>
-						<h3 id={`chapter-${entry.id}`} class="line title" style="--i: 1">
+						<h3 id={`chapter-${entry.id}`} class="line title" style="--i: 1" data-vt="title">
 							<a href={`/projects/${entry.id}`}>{entry.data.title}</a>
 						</h3>
-						<p class="line summary" style="--i: 2">
+						<p class="line summary" style="--i: 2" data-vt="summary">
 							{entry.data.summary}
 						</p>
 						{metrics.length > 0 && (
@@ -76,7 +76,7 @@ const total = String(chapters.length).padStart(2, '0');
 						</p>
 					</div>
 					<div class="visual">
-						<div class="shot" data-format={mobile ? 'mobile' : 'desktop'}>
+						<div class="shot" data-format={mobile ? 'mobile' : 'desktop'} data-vt="shot">
 							<img src={still} alt="" loading="lazy" decoding="async" />
 						</div>
 						{nodes.length > 1 && (
